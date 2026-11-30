@@ -114,6 +114,7 @@ class WisotronicCustomComponent : public uart::UARTDevice,
   bool has_rx_{false};
   uint32_t last_rx_ms_{0};
   uint32_t last_frame_end_ms_{0};
+  uint32_t dropped_unparsed_{0};
   bool cover_published_[4]{false, false, false, false};
   uint8_t last_wind_raw_{0};
   uint8_t last_timestamp_[7]{};

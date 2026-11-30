@@ -140,11 +140,17 @@ void WisotronicCustomComponent::dump_config() {
 void WisotronicCustomComponent::stream_to_packet(uint8_t byte) {
   this->buffer_[this->p_buffer_++] = byte;
   if (this->p_buffer_ >= sizeof(this->buffer_)) {
+    ESP_LOGD(TAG, "RX buffer overflow, resetting");
     this->p_buffer_ = 0;
     return;
   }
 
   if (this->p_buffer_ == 1 && this->buffer_[0] != 0x23) {
+    this->dropped_unparsed_++;
+    if (this->dropped_unparsed_ >= 100) {
+      ESP_LOGD(TAG, "Dropped %u unparsed bytes (no 0x23 start)", this->dropped_unparsed_);
+      this->dropped_unparsed_ = 0;
+    }
     this->p_buffer_ = 0;
     return;
   }
