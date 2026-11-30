@@ -2,11 +2,16 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
+#ifdef USE_API
+#include "esphome/components/api/custom_api_device.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cctype>
+#include <vector>
 
 namespace esphome {
 namespace wisotronic {
@@ -37,6 +42,9 @@ void WisotronicCustomComponent::setup() {
     this->actual_[i] = CoverState{};
     this->cover_published_[i] = false;
   }
+#ifdef USE_API
+  this->register_service(&WisotronicCustomComponent::send_raw_frame, "send_raw_frame", {"hex"});
+#endif
 }
 
 void WisotronicCustomComponent::loop() {
@@ -80,16 +88,36 @@ void WisotronicCustomComponent::write_frame(const uint8_t *frame, uint8_t len) {
   }
 
   this->write_array(frame, len);
-  if (this->debug_enabled_) {
-    char hex[3 * 128 + 1];
-    size_t pos = 0;
-    uint8_t dump_len = std::min<uint8_t>(len, 128);
-    for (uint8_t i = 0; i < dump_len; i++) {
-      pos += snprintf(hex + pos, sizeof(hex) - pos, "%02x ", frame[i]);
-    }
-    ESP_LOGD(TAG, "TX class=0x%02x len=%d: %s", len > 1 ? frame[1] : 0, len, hex);
+  char hex[3 * 128 + 1];
+  size_t pos = 0;
+  uint8_t dump_len = std::min<uint8_t>(len, 128);
+  for (uint8_t i = 0; i < dump_len; i++) {
+    pos += snprintf(hex + pos, sizeof(hex) - pos, "%02x ", frame[i]);
   }
+  ESP_LOGD(TAG, "TX class=0x%02x len=%d: %s", len > 1 ? frame[1] : 0, len, hex);
 }
+
+#ifdef USE_API
+void WisotronicCustomComponent::send_raw_frame(std::string hex) {
+  std::string cleaned;
+  for (char c : hex) {
+    if (!std::isspace(static_cast<unsigned char>(c))) {
+      cleaned.push_back(c);
+    }
+  }
+  if (cleaned.size() < 2 || (cleaned.size() % 2) != 0) {
+    ESP_LOGW(TAG, "send_raw_frame: invalid hex length");
+    return;
+  }
+  std::vector<uint8_t> frame;
+  frame.reserve(cleaned.size() / 2);
+  for (size_t i = 0; i + 2 <= cleaned.size(); i += 2) {
+    frame.push_back(static_cast<uint8_t>(std::stoul(cleaned.substr(i, 2), nullptr, 16)));
+  }
+  ESP_LOGI(TAG, "send_raw_frame: %u bytes", static_cast<unsigned>(frame.size()));
+  this->write_frame(frame.data(), static_cast<uint8_t>(frame.size()));
+}
+#endif
 
 void WisotronicCustomComponent::dump_config() {
   LOG_SENSOR("", "Control Unit Temperature", this->control_unit_temperature_sensor_);
@@ -170,14 +198,12 @@ void WisotronicCustomComponent::stream_to_packet(uint8_t byte) {
     return;
   }
 
-  if (this->debug_enabled_) {
-    char hex[3 * 128 + 1];
-    size_t pos = 0;
-    for (uint8_t i = 0; i < total_len; i++) {
-      pos += snprintf(hex + pos, sizeof(hex) - pos, "%02x ", this->buffer_[i]);
-    }
-    ESP_LOGD(TAG, "RX class=0x%02x len=%d: %s", this->buffer_[1], total_len, hex);
+  char hex[3 * 128 + 1];
+  size_t pos = 0;
+  for (uint8_t i = 0; i < total_len; i++) {
+    pos += snprintf(hex + pos, sizeof(hex) - pos, "%02x ", this->buffer_[i]);
   }
+  ESP_LOGD(TAG, "RX class=0x%02x len=%d: %s", this->buffer_[1], total_len, hex);
   this->parse_wisotronic_packet(total_len);
 
   int remaining = this->p_buffer_ - total_len;

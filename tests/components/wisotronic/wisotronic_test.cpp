@@ -533,8 +533,8 @@ TEST(WisotronicTest, BlindCoverPositionAndTilt) {
   tilt_call.perform();
 
   ASSERT_EQ(uart.tx.size(), 46u);
-  EXPECT_EQ(uart.tx[27], 0x28);
-  EXPECT_EQ(uart.tx[28], 0x08);
+  EXPECT_EQ(uart.tx[27], 0x0a);  // blind1 still moving (target preserved)
+  EXPECT_EQ(uart.tx[28], 0x01);
   EXPECT_EQ(uart.tx[32], static_cast<uint8_t>(static_cast<int8_t>(-80)));  // blind2 tilt
   EXPECT_EQ(uart.tx[45], calc_checksum(uart.tx));
 }

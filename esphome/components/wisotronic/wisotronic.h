@@ -5,6 +5,9 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#ifdef USE_API
+#include "esphome/components/api/custom_api_device.h"
+#endif
 
 #include <cstdint>
 
@@ -35,7 +38,13 @@ namespace wisotronic {
  public: \
   void set_##name(cover::Cover *name) { this->name##_ = name; }
 
-class WisotronicCustomComponent : public uart::UARTDevice, public Component {
+class WisotronicCustomComponent : public uart::UARTDevice,
+                                  public Component
+#ifdef USE_API
+    ,
+                                  public api::CustomAPIDevice
+#endif
+{
  public:
   WisotronicCustomComponent() = default;
   explicit WisotronicCustomComponent(uart::UARTComponent *parent);
@@ -77,6 +86,10 @@ class WisotronicCustomComponent : public uart::UARTDevice, public Component {
   // TX: send a raw frame or batch cover frame over UART
   void write_frame(const uint8_t *frame, uint8_t len);
   void send_batch_frame();
+#ifdef USE_API
+  // Service: send a raw hex-encoded frame (spaces allowed)
+  void send_raw_frame(std::string hex);
+#endif
 
   // Cover state tracking (index: awning=0, window=1, blind1=2, blind2=3)
   struct CoverState {
@@ -110,10 +123,10 @@ class WisotronicCover : public cover::Cover {
  public:
   void set_parent(WisotronicCustomComponent *parent) { this->parent_ = parent; }
   void set_cover_tag(uint8_t tag) { this->tag_ = tag; }
+  cover::CoverTraits get_traits() override;
 
  protected:
   void control(const cover::CoverCall &call) override;
-  cover::CoverTraits get_traits() override;
 
   WisotronicCustomComponent *parent_{nullptr};
   uint8_t tag_{0x00};
