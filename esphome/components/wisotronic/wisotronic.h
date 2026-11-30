@@ -1,10 +1,12 @@
 #pragma once
 
+#include "esphome/components/cover/cover.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
-#include "esphome/components/cover/cover.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+
+#include <cstdint>
 
 namespace esphome {
 namespace wisotronic {
@@ -70,43 +72,50 @@ class WisotronicCustomComponent : public uart::UARTDevice, public Component {
   WISOTRONIC_COVER(blind1_cover)
   WISOTRONIC_COVER(blind2_cover)
 
- public:
-  void set_debug_enabled(bool debug) { debug_enabled_ = debug; }
+  void set_debug_enabled(bool debug) { this->debug_enabled_ = debug; }
 
-  // TX: send a raw frame over UART
+  // TX: send a raw frame or batch cover frame over UART
   void write_frame(const uint8_t *frame, uint8_t len);
   void send_batch_frame();
 
-  // Cover state tracking
+  // Cover state tracking (index: awning=0, window=1, blind1=2, blind2=3)
   struct CoverState {
-    uint8_t sub_type = 0x08;  // stopped
-    uint8_t position = 0;     // 0=open, 200=closed
-    int8_t tilt = 0;
+    uint8_t block_type{0x28};  // 0x28=stopped, 0x0a/0x32=moving
+    uint8_t sub_type{0x08};    // 0x08=stopped/upper-limit
+    uint8_t position{0};       // raw 0..200
+    int8_t tilt{0};            // raw -80..80
   };
-  CoverState setpoints_[4] = {};  // awning=0, window=1, blind1=2, blind2=3
+  CoverState setpoints_[4] = {};
   CoverState actual_[4] = {};
 
  protected:
   void stream_to_packet(uint8_t byte);
   void parse_wisotronic_packet(uint8_t len);
-  void process_tlv(uint8_t class_byte, uint8_t tag, uint8_t vlen, uint8_t *val);
+  void process_tlv(uint8_t class_byte, uint8_t tag, uint8_t vlen, const uint8_t *val);
+  void update_cover_state_(uint8_t idx, cover::Cover *cov, uint8_t block_type, uint8_t sub_type, uint8_t raw_pos,
+                           int8_t raw_tilt, bool inverted, bool has_tilt);
 
-  uint8_t buffer_[128];
-  uint8_t p_buffer_ = 0;
+  uint8_t buffer_[128]{};
+  uint8_t p_buffer_{0};
   bool debug_enabled_{false};
-  uint8_t sequence_{0};
+  bool has_rx_{false};
+  uint32_t last_rx_ms_{0};
+  bool cover_published_[4]{false, false, false, false};
+  uint8_t last_wind_raw_{0};
+  uint8_t last_timestamp_[7]{};
+  char last_device_time_[25]{};
 };
 
-class WisotronicCover : public cover::Cover, public Component {
+class WisotronicCover : public cover::Cover {
  public:
-  void set_parent(WisotronicCustomComponent *parent) { parent_ = parent; }
+  void set_parent(WisotronicCustomComponent *parent) { this->parent_ = parent; }
   void set_cover_tag(uint8_t tag) { this->tag_ = tag; }
 
  protected:
   void control(const cover::CoverCall &call) override;
   cover::CoverTraits get_traits() override;
 
-  WisotronicCustomComponent *parent_;
+  WisotronicCustomComponent *parent_{nullptr};
   uint8_t tag_{0x00};
 };
 

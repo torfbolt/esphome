@@ -1,11 +1,24 @@
 import esphome.codegen as cg
 from esphome.components import cover, sensor, text_sensor, uart
+from esphome.components.const import CONF_WINDOW
 import esphome.config_validation as cv
 from esphome.const import (
     CONF_ID,
-    CONF_OUTDOOR_TEMPERATURE as CONF_OUTDOOR_TEMPERATURE,
-    CONF_WIND_SPEED as CONF_WIND_SPEED,
+    CONF_OUTDOOR_TEMPERATURE,
+    CONF_WIND_SPEED,
+    DEVICE_CLASS_AWNING,
+    DEVICE_CLASS_BLIND,
+    DEVICE_CLASS_HUMIDITY,
+    DEVICE_CLASS_ILLUMINANCE,
+    DEVICE_CLASS_TEMPERATURE,
+    DEVICE_CLASS_WIND_SPEED,
+    DEVICE_CLASS_WINDOW,
     ENTITY_CATEGORY_DIAGNOSTIC,
+    STATE_CLASS_MEASUREMENT,
+    UNIT_CELSIUS,
+    UNIT_LUX,
+    UNIT_METER_PER_SECOND,
+    UNIT_PERCENT,
 )
 
 DOMAIN = "wisotronic"
@@ -14,7 +27,6 @@ CODEOWNERS = ["@torfbolt"]
 AUTO_LOAD = ["sensor", "cover", "text_sensor"]
 MULTI_CONF = True
 
-CONF_WISOTRONIC_ID = "wisotronic_id"
 CONF_DEVICE_TIME = "device_time"
 CONF_AWNING = "awning"
 CONF_BLIND1 = "blind1"
@@ -28,101 +40,109 @@ CONF_PHOTO2_BRIGHTNESS = "photo2_brightness"
 CONF_PHOTO3_BRIGHTNESS = "photo3_brightness"
 CONF_TWILIGHT_BRIGHTNESS = "twilight_brightness"
 
-DOMAIN = "wisotronic"
-DEPENDENCIES = ["uart"]
-CODEOWNERS = ["@torfbolt"]
-AUTO_LOAD = ["sensor", "cover", "text_sensor"]
-MULTI_CONF = True
-
-CONF_WISOTRONIC_ID = "wisotronic_id"
-CONF_DEVICE_TIME = "device_time"
-
-# Create the esphome namespace and component class
 wisotronic_ns = cg.esphome_ns.namespace("wisotronic")
 WisotronicCustomComponent = wisotronic_ns.class_(
     "WisotronicCustomComponent", cg.Component, uart.UARTDevice
 )
-WisotronicCover = wisotronic_ns.class_("WisotronicCover", cover.Cover, cg.Component)
+WisotronicCover = wisotronic_ns.class_("WisotronicCover", cover.Cover)
 
-# Base schema for the component
-WISOTRONIC_COMPONENT_SCHEMA = cv.Schema(
+COVERS = [
+    (CONF_AWNING, 0, "set_awning_cover"),
+    (CONF_WINDOW, 1, "set_window_cover"),
+    (CONF_BLIND1, 2, "set_blind1_cover"),
+    (CONF_BLIND2, 3, "set_blind2_cover"),
+]
+
+SENSORS = [
+    (CONF_CONTROL_UNIT_TEMPERATURE, "set_control_unit_temperature_sensor"),
+    (CONF_OUTDOOR_TEMPERATURE, "set_outdoor_temperature_sensor"),
+    (CONF_INDOOR_TEMPERATURE, "set_indoor_temperature_sensor"),
+    (CONF_INDOOR_HUMIDITY, "set_indoor_humidity_sensor"),
+    (CONF_WIND_SPEED, "set_wind_speed_sensor"),
+    (CONF_RAIN, "set_rain_sensor"),
+    (CONF_PHOTO1_BRIGHTNESS, "set_photo1_brightness_sensor"),
+    (CONF_PHOTO2_BRIGHTNESS, "set_photo2_brightness_sensor"),
+    (CONF_PHOTO3_BRIGHTNESS, "set_photo3_brightness_sensor"),
+    (CONF_TWILIGHT_BRIGHTNESS, "set_twilight_brightness_sensor"),
+]
+
+CONFIG_SCHEMA = cv.Schema(
     {
-        cv.Required(CONF_WISOTRONIC_ID): cv.use_id(WisotronicCustomComponent),
+        cv.GenerateID(): cv.declare_id(WisotronicCustomComponent),
+        cv.Optional(CONF_DEVICE_TIME): text_sensor.text_sensor_schema(
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        cv.Optional(CONF_AWNING): cover.cover_schema(
+            WisotronicCover, device_class=DEVICE_CLASS_AWNING
+        ),
+        cv.Optional(CONF_WINDOW): cover.cover_schema(
+            WisotronicCover, device_class=DEVICE_CLASS_WINDOW
+        ),
+        cv.Optional(CONF_BLIND1): cover.cover_schema(
+            WisotronicCover, device_class=DEVICE_CLASS_BLIND
+        ),
+        cv.Optional(CONF_BLIND2): cover.cover_schema(
+            WisotronicCover, device_class=DEVICE_CLASS_BLIND
+        ),
+        cv.Optional(CONF_CONTROL_UNIT_TEMPERATURE): sensor.sensor_schema(
+            unit_of_measurement=UNIT_CELSIUS,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_TEMPERATURE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_OUTDOOR_TEMPERATURE): sensor.sensor_schema(
+            unit_of_measurement=UNIT_CELSIUS,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_TEMPERATURE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_INDOOR_TEMPERATURE): sensor.sensor_schema(
+            unit_of_measurement=UNIT_CELSIUS,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_TEMPERATURE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_INDOOR_HUMIDITY): sensor.sensor_schema(
+            unit_of_measurement=UNIT_PERCENT,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_HUMIDITY,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_WIND_SPEED): sensor.sensor_schema(
+            unit_of_measurement=UNIT_METER_PER_SECOND,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_WIND_SPEED,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_RAIN): sensor.sensor_schema(
+            accuracy_decimals=0,
+        ),
+        cv.Optional(CONF_PHOTO1_BRIGHTNESS): sensor.sensor_schema(
+            unit_of_measurement=UNIT_LUX,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_ILLUMINANCE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_PHOTO2_BRIGHTNESS): sensor.sensor_schema(
+            unit_of_measurement=UNIT_LUX,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_ILLUMINANCE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_PHOTO3_BRIGHTNESS): sensor.sensor_schema(
+            unit_of_measurement=UNIT_LUX,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_ILLUMINANCE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        cv.Optional(CONF_TWILIGHT_BRIGHTNESS): sensor.sensor_schema(
+            unit_of_measurement=UNIT_LUX,
+            accuracy_decimals=1,
+            device_class=DEVICE_CLASS_ILLUMINANCE,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
     }
-)
-
-# Complete YAML schema for the component
-CONFIG_SCHEMA = cv.All(
-    cv.Schema(
-        {
-            cv.GenerateID(): cv.declare_id(WisotronicCustomComponent),
-            cv.Optional("device_time"): text_sensor.text_sensor_schema(
-                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
-            ),
-            cv.Optional("awning"): cover.cover_schema(WisotronicCover),
-            cv.Optional("window"): cover.cover_schema(WisotronicCover),
-            cv.Optional("blind1"): cover.cover_schema(WisotronicCover),
-            cv.Optional("blind2"): cover.cover_schema(WisotronicCover),
-            cv.Optional("control_unit_temperature"): sensor.sensor_schema(
-                unit_of_measurement="°C",
-                accuracy_decimals=1,
-                device_class="temperature",
-                state_class="measurement",
-            ),
-            cv.Optional("outdoor_temperature"): sensor.sensor_schema(
-                unit_of_measurement="°C",
-                accuracy_decimals=1,
-                device_class="temperature",
-                state_class="measurement",
-            ),
-            cv.Optional("indoor_temperature"): sensor.sensor_schema(
-                unit_of_measurement="°C",
-                accuracy_decimals=1,
-                device_class="temperature",
-                state_class="measurement",
-            ),
-            cv.Optional("indoor_humidity"): sensor.sensor_schema(
-                unit_of_measurement="%",
-                accuracy_decimals=1,
-                device_class="humidity",
-                state_class="measurement",
-            ),
-            cv.Optional("wind_speed"): sensor.sensor_schema(
-                unit_of_measurement="m/s",
-                accuracy_decimals=1,
-                device_class="wind_speed",
-                state_class="measurement",
-            ),
-            cv.Optional("rain"): sensor.sensor_schema(
-                accuracy_decimals=0,
-            ),
-            cv.Optional("photo1_brightness"): sensor.sensor_schema(
-                unit_of_measurement="lx",
-                accuracy_decimals=0,
-                device_class="illuminance",
-                state_class="measurement",
-            ),
-            cv.Optional("photo2_brightness"): sensor.sensor_schema(
-                unit_of_measurement="lx",
-                accuracy_decimals=0,
-                device_class="illuminance",
-                state_class="measurement",
-            ),
-            cv.Optional("photo3_brightness"): sensor.sensor_schema(
-                unit_of_measurement="lx",
-                accuracy_decimals=0,
-                device_class="illuminance",
-                state_class="measurement",
-            ),
-            cv.Optional("twilight_brightness"): sensor.sensor_schema(
-                unit_of_measurement="lx",
-                accuracy_decimals=1,
-                device_class="illuminance",
-                state_class="measurement",
-            ),
-        }
-    ).extend(uart.UART_DEVICE_SCHEMA)
-)
+).extend(uart.UART_DEVICE_SCHEMA)
 
 
 async def to_code(config):
@@ -130,43 +150,17 @@ async def to_code(config):
     await cg.register_component(var, config)
     await uart.register_uart_device(var, config)
 
-    if "device_time" in config:
-        sens = await text_sensor.new_text_sensor(config["device_time"])
+    if device_time_config := config.get(CONF_DEVICE_TIME):
+        sens = await text_sensor.new_text_sensor(device_time_config)
         cg.add(var.set_device_time(sens))
 
-    if "awning" in config:
-        awning = await cover.new_cover(config["awning"])
-        cg.add(var.set_awning_cover(awning))
-        cg.add(awning.set_parent(var))
-        cg.add(awning.set_cover_tag(0))
+    for key, tag, setter in COVERS:
+        if cover_config := config.get(key):
+            cov = await cover.new_cover(cover_config)
+            cg.add(getattr(var, setter)(cov))
+            cg.add(cov.set_parent(var))
+            cg.add(cov.set_cover_tag(tag))
 
-    if "window" in config:
-        window = await cover.new_cover(config["window"])
-        cg.add(var.set_window_cover(window))
-        cg.add(window.set_parent(var))
-        cg.add(window.set_cover_tag(1))
-
-    if "blind1" in config:
-        blind1 = await cover.new_cover(config["blind1"])
-        cg.add(var.set_blind1_cover(blind1))
-        cg.add(blind1.set_parent(var))
-        cg.add(blind1.set_cover_tag(2))
-
-    if "blind2" in config:
-        blind2 = await cover.new_cover(config["blind2"])
-        cg.add(var.set_blind2_cover(blind2))
-        cg.add(blind2.set_parent(var))
-        cg.add(blind2.set_cover_tag(3))
-
-    # Wire up sub-sensors
     sensors = sensor.sub_sensors(config)
-    await sensors("control_unit_temperature", var.set_control_unit_temperature_sensor)
-    await sensors("outdoor_temperature", var.set_outdoor_temperature_sensor)
-    await sensors("indoor_temperature", var.set_indoor_temperature_sensor)
-    await sensors("indoor_humidity", var.set_indoor_humidity_sensor)
-    await sensors("wind_speed", var.set_wind_speed_sensor)
-    await sensors("rain", var.set_rain_sensor)
-    await sensors("photo1_brightness", var.set_photo1_brightness_sensor)
-    await sensors("photo2_brightness", var.set_photo2_brightness_sensor)
-    await sensors("photo3_brightness", var.set_photo3_brightness_sensor)
-    await sensors("twilight_brightness", var.set_twilight_brightness_sensor)
+    for key, setter in SENSORS:
+        await sensors(key, getattr(var, setter))
