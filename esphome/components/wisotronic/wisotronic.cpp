@@ -198,12 +198,15 @@ void WisotronicCustomComponent::stream_to_packet(uint8_t byte) {
     return;
   }
 
+  uint32_t now = millis();
+  uint32_t gap = (this->last_frame_end_ms_ == 0) ? 0 : (now - this->last_frame_end_ms_);
   char hex[3 * 128 + 1];
   size_t pos = 0;
   for (uint8_t i = 0; i < total_len; i++) {
     pos += snprintf(hex + pos, sizeof(hex) - pos, "%02x ", this->buffer_[i]);
   }
-  ESP_LOGD(TAG, "RX class=0x%02x len=%d: %s", this->buffer_[1], total_len, hex);
+  ESP_LOGD(TAG, "RX class=0x%02x len=%d gap=%ums: %s", this->buffer_[1], total_len, gap, hex);
+  this->last_frame_end_ms_ = now;
   this->parse_wisotronic_packet(total_len);
 
   int remaining = this->p_buffer_ - total_len;
